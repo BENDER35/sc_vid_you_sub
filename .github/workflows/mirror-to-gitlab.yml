@@ -1,43 +1,37 @@
-name: Mirror to GitLab
+name: Mirror GitHub -> GitLab
 
-# Dirección GitHub -> GitLab del espejo bidireccional.
-# La dirección GitLab -> GitHub la hace el mirror nativo de GitLab
-# (Settings > Repository > Mirroring repositories).
 on:
   push:
-    branches: ["**"]
-    tags: ["**"]
+    branches: ['**']
+    tags: ['**']
+  schedule:
+    - cron: '23 */6 * * *'
   workflow_dispatch:
+
+concurrency:
+  group: mirror-to-gitlab-${{ github.repository }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
-concurrency:
-  group: mirror-to-gitlab
-  cancel-in-progress: false
-
 jobs:
   mirror:
-    name: Push main to GitLab
+    name: GitHub -> GitLab (sin force)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout full history
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Push branches and tags to GitLab
+      - name: Empujar ramas y etiquetas a GitLab
         env:
+          GITLAB_SSH_KEY_B64: ${{ secrets.GITLAB_SSH_KEY_B64 }}
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITLAB_MIRROR_TOKEN: ${{ secrets.GITLAB_MIRROR_TOKEN }}
+          GL_TOKEN: ${{ secrets.GL_TOKEN }}
         run: |
-          set -euo pipefail
-          if [ -z "${GITLAB_TOKEN}" ]; then
-            echo "::error::Falta el secreto GITLAB_TOKEN"
-            exit 1
+          if [ -z "${GITLAB_SSH_KEY_B64:-}${GITLAB_TOKEN:-}${GITLAB_MIRROR_TOKEN:-}${GL_TOKEN:-}" ]; then
+            echo "::warning::Falta GITLAB_SSH_KEY_B64/GITLAB_TOKEN en Secrets: espejo omitido (configuralo, ver PLATAFORMAS.md)"
+            exit 0
           fi
-          # Trae todas las ramas y etiquetas. Se guardan en refs/remotes/origin/*
-          # porque Git no permite hacer fetch sobre la rama actualmente activa.
-          git fetch origin "+refs/heads/*:refs/remotes/origin/*" "+refs/tags/*:refs/tags/*"
-          git symbolic-ref -d refs/remotes/origin/HEAD 2>/dev/null || true
-          git remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.com/BENDER_5000/youtube-cli-tool.git"
-          git push gitlab "+refs/remotes/origin/*:refs/heads/*" "+refs/tags/*:refs/tags/*"
+          bash scripts/mirror.sh --to gitlab

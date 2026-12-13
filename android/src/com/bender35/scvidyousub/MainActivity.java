@@ -11,7 +11,7 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private WebView web;
-    private static final String REPO = "BENDER35/youtube-cli-tool";
+    private static final String REPO = "BENDER35/sc_vid_you_sub";
     private static final String SCRIPT = "termux/sc-vid-you-sub.sh";
 
     @Override
@@ -37,7 +37,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String termuxCommand() {
             String name = REPO.substring(REPO.lastIndexOf('/') + 1);
-            return "pkg install -y python git && cd ~ && " +
+            return "pkg install -y python git findutils && cd ~ && " +
                    "(cd " + name + " 2>/dev/null && git pull || git clone https://github.com/" + REPO + ".git) && " +
                    "cd " + name + " && bash " + SCRIPT;
         }
